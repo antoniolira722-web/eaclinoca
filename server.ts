@@ -1,9 +1,17 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
 import express from 'express';
 import path from 'path';
 import fs from 'fs';
 import { createServer as createViteServer } from 'vite';
 import mysql, { RowDataPacket } from 'mysql2/promise';
+
+dotenv.config();
+if (!process.env.DB_HOST) {
+  const parentEnv = path.resolve(process.cwd(), '../.env');
+  if (fs.existsSync(parentEnv)) {
+    dotenv.config({ path: parentEnv });
+  }
+}
 
 // Ignore benign WebSocket/HMR port conflicts in dev environment
 process.on('uncaughtException', (err: any) => {
@@ -22,7 +30,7 @@ app.use(express.json({ limit: '25mb' }));
 // MariaDB / MySQL Connection Pool (via environment variables only)
 const db = mysql.createPool({
   host: process.env.DB_HOST?.trim(),
-  port: Number(process.env.DB_PORT || 3306),
+  port: Number(process.env.DB_PORT?.trim() || 3306),
   user: process.env.DB_USER?.trim(),
   password: process.env.DB_PASSWORD,
   database: process.env.DB_NAME?.trim(),
@@ -1043,14 +1051,54 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', time: new Date().toISOString() });
 });
 
-// Database connection test endpoint (never exposes credentials)
-app.get('/api/health/db', async (req, res) => {
+function getDbEnvStatus() {
   const envConfigured = Boolean(
     process.env.DB_HOST?.trim() &&
     process.env.DB_USER?.trim() &&
     process.env.DB_NAME?.trim()
   );
   const passwordConfigured = Boolean(process.env.DB_PASSWORD);
+  return { envConfigured, passwordConfigured };
+}
+
+function buildSafeDbErrorMessage(erro: any, fallbackMsg: string): string {
+  const { envConfigured, passwordConfigured } = getDbEnvStatus();
+  if (!envConfigured) {
+    return 'Variáveis de ambiente do banco (DB_HOST, DB_USER, DB_NAME) não configuradas no servidor';
+  }
+  if (!passwordConfigured) {
+    return 'Variável DB_PASSWORD não configurada no servidor';
+  }
+  const code = erro?.code;
+  if (code === 'ER_ACCESS_DENIED_ERROR') {
+    return 'Acesso negado pelo MariaDB (ER_ACCESS_DENIED_ERROR): confira DB_USER, DB_PASSWORD, DB_HOST e privilégios do usuário';
+  }
+  if (code === 'ER_BAD_DB_ERROR') {
+    return 'Banco de dados não encontrado (ER_BAD_DB_ERROR): confira DB_NAME';
+  }
+  if (code === 'ECONNREFUSED' || code === 'ENOTFOUND' || code === 'ETIMEDOUT' || code === 'EHOSTUNREACH') {
+    return `Não foi possível alcançar o servidor MariaDB (${code}): confira DB_HOST e DB_PORT`;
+  }
+  return code ? `${fallbackMsg} (${code})` : fallbackMsg;
+}
+
+function extractSafeAccessHint(erro: any): { connectingFrom?: string; usingPassword?: boolean } {
+  const msg = String(erro?.sqlMessage || erro?.message || '');
+  const hostMatch = msg.match(/@'([^']+)'/);
+  const passMatch = msg.match(/\(using password:\s*(YES|NO)\)/i);
+  const hint: { connectingFrom?: string; usingPassword?: boolean } = {};
+  if (hostMatch && hostMatch[1]) {
+    hint.connectingFrom = hostMatch[1];
+  }
+  if (passMatch && passMatch[1]) {
+    hint.usingPassword = passMatch[1].toUpperCase() === 'YES';
+  }
+  return hint;
+}
+
+// Database connection test endpoint (never exposes credentials)
+app.get('/api/health/db', async (req, res) => {
+  const { envConfigured, passwordConfigured } = getDbEnvStatus();
   try {
     await db.query('SELECT 1');
     await ensureSchemaOnce();
@@ -1068,12 +1116,9 @@ app.get('/api/health/db', async (req, res) => {
       status: 'error',
       envConfigured,
       passwordConfigured,
+      ...extractSafeAccessHint(erro),
       code: erro?.code || 'DB_ERROR',
-      erro: !envConfigured
-        ? 'Variáveis de ambiente do banco (DB_HOST, DB_USER, DB_NAME) não configuradas no servidor'
-        : !passwordConfigured
-        ? 'Variável DB_PASSWORD não configurada no servidor'
-        : 'Não foi possível conectar ao banco de dados MariaDB'
+      erro: buildSafeDbErrorMessage(erro, 'Não foi possível conectar ao banco de dados MariaDB')
     });
   }
 });
@@ -1103,7 +1148,7 @@ app.get('/api/sync/:syncCode?', async (req, res) => {
     res.status(500).json({
       success: false,
       code: erro?.code || 'DB_ERROR',
-      erro: 'Não foi possível carregar os dados no banco de dados'
+      erro: buildSafeDbErrorMessage(erro, 'Não foi possível carregar os dados no banco de dados')
     });
   }
 });
@@ -1154,7 +1199,7 @@ app.post('/api/sync/:syncCode?', async (req, res) => {
     res.status(500).json({
       success: false,
       code: erro?.code || 'DB_ERROR',
-      erro: 'Não foi possível salvar os dados no banco de dados'
+      erro: buildSafeDbErrorMessage(erro, 'Não foi possível salvar os dados no banco de dados')
     });
   }
 });
