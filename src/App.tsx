@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
+import { Sparkles } from 'lucide-react';
 import { ThemeProvider } from './context/ThemeContext';
 import { ClinicProvider, useClinic } from './context/ClinicContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -21,6 +22,7 @@ import { FinanceiroView } from './components/FinanceiroView';
 import { LembretesNotificacoesView } from './components/LembretesNotificacoesView';
 import { RelatoriosView } from './components/RelatoriosView';
 import { NuvemConfigView } from './components/NuvemConfigView';
+import { AiAssistantModal } from './components/AiAssistantModal';
 
 const MainApp: React.FC = () => {
   const { isAuthenticated, currentUser, canAccessTab } = useAuth();
@@ -28,6 +30,7 @@ const MainApp: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabType>('painel');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [targetPatientId, setTargetPatientId] = useState<string | null>(null);
+  const [showAiModal, setShowAiModal] = useState(false);
 
   // If user does not have permission to active tab, redirect to permitted tab
   useEffect(() => {
@@ -184,6 +187,22 @@ const MainApp: React.FC = () => {
         }}
         onOpenMenu={() => setIsSidebarOpen(true)}
       />
+
+      {/* Floating Lira AI Button */}
+      <div className="fixed bottom-20 md:bottom-6 right-6 z-40">
+        <button
+          onClick={() => setShowAiModal(true)}
+          className="px-4 py-3 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs shadow-2xl shadow-emerald-950/40 flex items-center gap-2.5 transition-all transform hover:scale-105 cursor-pointer ring-4 ring-white/80 dark:ring-stone-900/85"
+          title="Abrir Assistente Lira (IA, Manual & Suporte)"
+        >
+          <div className="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center animate-pulse">
+            <Sparkles className="w-3.5 h-3.5 text-white" />
+          </div>
+          <span>Lira IA</span>
+        </button>
+      </div>
+
+      <AiAssistantModal isOpen={showAiModal} onClose={() => setShowAiModal(false)} />
     </div>
   );
 };
