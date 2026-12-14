@@ -115,7 +115,7 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
     <div className="fixed inset-y-0 right-0 z-50 w-full sm:w-[450px] bg-white dark:bg-stone-900 border-l border-[#EFE7DC] dark:border-stone-800 shadow-2xl flex flex-col animate-in slide-in-from-right duration-200">
       
       {/* Chat Header */}
-      <div className="p-4 bg-gradient-to-r from-[#5B826E] to-[#183B2B] text-white flex items-center justify-between flex-shrink-0 shadow-md">
+      <div className="p-4 bg-gradient-to-r from-[#C07A60] to-[#9A5B44] text-white flex items-center justify-between flex-shrink-0 shadow-md">
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-white shadow-inner">
             <Sparkles className="w-5 h-5" />
@@ -123,9 +123,9 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
           <div>
             <h2 className="text-sm sm:text-base font-black tracking-tight flex items-center gap-1.5">
               <span>Lira IA</span>
-              <span className="px-1.5 py-0.5 rounded-full bg-emerald-400/30 text-[10px] font-bold text-emerald-100">Online</span>
+              <span className="px-1.5 py-0.5 rounded-full bg-amber-400/40 text-[10px] font-bold text-amber-100">Online</span>
             </h2>
-            <p className="text-[11px] text-[#BED5C3] font-medium opacity-95">
+            <p className="text-[11px] text-[#F4E8D7] font-medium opacity-95">
               Manual, suporte técnico & assistente clínico
             </p>
           </div>
@@ -182,21 +182,21 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
           <button
             type="button"
             onClick={() => handleSend('Como cadastrar um paciente e emitir laudos no sistema Ninho?')}
-            className="px-2.5 py-1 rounded-lg bg-white dark:bg-stone-900 border border-[#E5DAC8] dark:border-stone-700 text-[11px] font-medium text-stone-700 dark:text-stone-300 whitespace-nowrap hover:bg-[#BED5C3]/30 hover:text-[#183B2B] transition-all cursor-pointer"
+            className="px-2.5 py-1 rounded-lg bg-white dark:bg-stone-900 border border-[#E5DAC8] dark:border-stone-700 text-[11px] font-medium text-stone-700 dark:text-stone-300 whitespace-nowrap hover:bg-amber-50 hover:text-amber-900 transition-all cursor-pointer"
           >
             Manual do Sistema
           </button>
           <button
             type="button"
             onClick={() => handleSend('Como resolver erro de conexão ER_ACCESS_DENIED_ERROR com o MariaDB na Hostinger?')}
-            className="px-2.5 py-1 rounded-lg bg-white dark:bg-stone-900 border border-[#E5DAC8] dark:border-stone-700 text-[11px] font-medium text-stone-700 dark:text-stone-300 whitespace-nowrap hover:bg-[#BED5C3]/30 hover:text-[#183B2B] transition-all cursor-pointer"
+            className="px-2.5 py-1 rounded-lg bg-white dark:bg-stone-900 border border-[#E5DAC8] dark:border-stone-700 text-[11px] font-medium text-stone-700 dark:text-stone-300 whitespace-nowrap hover:bg-amber-50 hover:text-amber-900 transition-all cursor-pointer"
           >
             Erro MariaDB
           </button>
           <button
             type="button"
             onClick={() => handleSend('Sugira atividades multissensoriais para consciência fonológica.')}
-            className="px-2.5 py-1 rounded-lg bg-white dark:bg-stone-900 border border-[#E5DAC8] dark:border-stone-700 text-[11px] font-medium text-stone-700 dark:text-stone-300 whitespace-nowrap hover:bg-[#BED5C3]/30 hover:text-[#183B2B] transition-all cursor-pointer"
+            className="px-2.5 py-1 rounded-lg bg-white dark:bg-stone-900 border border-[#E5DAC8] dark:border-stone-700 text-[11px] font-medium text-stone-700 dark:text-stone-300 whitespace-nowrap hover:bg-amber-50 hover:text-amber-900 transition-all cursor-pointer"
           >
             Atividades
           </button>
@@ -213,7 +213,7 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
               className={`flex items-start gap-2.5 ${isAi ? 'justify-start' : 'justify-end'}`}
             >
               {isAi && (
-                <div className="w-7 h-7 rounded-full bg-[#5B826E] text-white flex items-center justify-center font-bold text-xs flex-shrink-0 shadow-sm mt-0.5">
+                <div className="w-7 h-7 rounded-full bg-[#C07A60] text-white flex items-center justify-center font-bold text-xs flex-shrink-0 shadow-sm mt-0.5">
                   <Bot className="w-3.5 h-3.5" />
                 </div>
               )}
@@ -222,14 +222,14 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
                 className={`max-w-[85%] p-3.5 rounded-2xl text-xs leading-relaxed shadow-sm relative group ${
                   isAi
                     ? 'bg-white dark:bg-stone-900 text-stone-800 dark:text-stone-100 border border-[#E5DAC8] dark:border-stone-800 rounded-tl-sm'
-                    : 'bg-[#5B826E] text-white rounded-tr-sm'
+                    : 'bg-[#C07A60] text-white rounded-tr-sm'
                 }`}
               >
                 <div className="whitespace-pre-line font-sans">
                   {m.text}
                 </div>
 
-                <div className={`mt-1.5 flex items-center justify-between text-[9px] opacity-75 ${isAi ? 'text-stone-400' : 'text-[#BED5C3]'}`}>
+                <div className={`mt-1.5 flex items-center justify-between text-[9px] opacity-75 ${isAi ? 'text-stone-400' : 'text-amber-100'}`}>
                   <span>{m.timestamp}</span>
                   {isAi && (
                     <button
@@ -237,7 +237,7 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
                       onClick={() => handleCopy(m.id, m.text)}
                       className="opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 hover:underline ml-3"
                     >
-                      {copiedId === m.id ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
+                      {copiedId === m.id ? <Check className="w-3 h-3 text-amber-600" /> : <Copy className="w-3 h-3" />}
                       <span>{copiedId === m.id ? 'Copiado' : 'Copiar'}</span>
                     </button>
                   )}
@@ -245,7 +245,7 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
               </div>
 
               {!isAi && (
-                <div className="w-7 h-7 rounded-full bg-[#C07A60] text-white flex items-center justify-center font-bold text-xs flex-shrink-0 shadow-sm mt-0.5">
+                <div className="w-7 h-7 rounded-full bg-[#5B826E] text-white flex items-center justify-center font-bold text-xs flex-shrink-0 shadow-sm mt-0.5">
                   <User className="w-3.5 h-3.5" />
                 </div>
               )}
@@ -255,11 +255,11 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
 
         {isLoading && (
           <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-full bg-[#5B826E] text-white flex items-center justify-center font-bold text-xs flex-shrink-0 shadow-sm">
+            <div className="w-7 h-7 rounded-full bg-[#C07A60] text-white flex items-center justify-center font-bold text-xs flex-shrink-0 shadow-sm">
               <Bot className="w-3.5 h-3.5" />
             </div>
             <div className="p-3 rounded-2xl bg-white dark:bg-stone-900 border border-[#E5DAC8] dark:border-stone-800 text-xs text-stone-500 flex items-center gap-2">
-              <Loader2 className="w-4 h-4 animate-spin text-[#5B826E]" />
+              <Loader2 className="w-4 h-4 animate-spin text-[#C07A60]" />
               <span>Lira está pensando...</span>
             </div>
           </div>
@@ -275,13 +275,13 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
           onChange={(e) => setInputPrompt(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !isLoading) handleSend(); }}
           placeholder="Digite sua dúvida ou pedido para a Lira..."
-          className="flex-1 px-3.5 py-2.5 text-xs rounded-xl bg-stone-50 dark:bg-stone-800 border border-[#E5DAC8] dark:border-stone-700 font-medium focus:outline-none focus:ring-2 focus:ring-[#5B826E]/30 focus:border-[#5B826E] text-stone-900 dark:text-stone-100"
+          className="flex-1 px-3.5 py-2.5 text-xs rounded-xl bg-stone-50 dark:bg-stone-800 border border-[#E5DAC8] dark:border-stone-700 font-medium focus:outline-none focus:ring-2 focus:ring-[#C07A60]/30 focus:border-[#C07A60] text-stone-900 dark:text-stone-100"
         />
         <button
           type="button"
           disabled={isLoading || !inputPrompt.trim()}
           onClick={() => handleSend()}
-          className="p-2.5 rounded-xl bg-[#5B826E] hover:bg-[#4a6b5a] text-white shadow-md flex items-center justify-center transition-all cursor-pointer disabled:opacity-50 flex-shrink-0"
+          className="p-2.5 rounded-xl bg-[#C07A60] hover:bg-[#a8654c] text-white shadow-md flex items-center justify-center transition-all cursor-pointer disabled:opacity-50 flex-shrink-0"
           title="Enviar mensagem"
         >
           {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}

@@ -192,7 +192,7 @@ const MainApp: React.FC = () => {
       <div className="fixed bottom-20 md:bottom-6 right-6 z-40">
         <button
           onClick={() => setShowAiModal(true)}
-          className="px-4 py-3 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs shadow-2xl shadow-emerald-950/40 flex items-center gap-2.5 transition-all transform hover:scale-105 cursor-pointer ring-4 ring-white/80 dark:ring-stone-900/85"
+          className="px-4 py-3 rounded-full bg-gradient-to-r from-[#C07A60] to-[#9A5B44] hover:from-[#b56e55] hover:to-[#8c513d] text-white font-bold text-xs shadow-2xl shadow-stone-950/35 flex items-center gap-2.5 transition-all transform hover:scale-105 cursor-pointer ring-4 ring-white/80 dark:ring-stone-900/85"
           title="Abrir Assistente Lira (IA, Manual & Suporte)"
         >
           <div className="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center animate-pulse">
