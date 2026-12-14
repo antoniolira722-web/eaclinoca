@@ -4,6 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import { createServer as createViteServer } from 'vite';
 import mysql, { RowDataPacket } from 'mysql2/promise';
+import { GoogleGenAI } from "@google/genai";
 
 dotenv.config();
 if (!process.env.DB_HOST) {
@@ -12,6 +13,15 @@ if (!process.env.DB_HOST) {
     dotenv.config({ path: parentEnv });
   }
 }
+
+const ai = new GoogleGenAI({
+  apiKey: process.env.GEMINI_API_KEY,
+  httpOptions: {
+    headers: {
+      'User-Agent': 'aistudio-build',
+    }
+  }
+});
 
 // Ignore benign WebSocket/HMR port conflicts in dev environment
 process.on('uncaughtException', (err: any) => {
@@ -1609,6 +1619,68 @@ app.get('/api/clientes', async (req, res) => {
     res.status(500).json({
       sucesso: false,
       erro: 'Não foi possível buscar clientes'
+    });
+  }
+});
+
+// Rota de IA para Assistência Clínica / Relatórios / PEI (Gemini SDK)
+app.post('/api/ai/assist', async (req, res) => {
+  try {
+    const { mode, patientName, queixa, contextData, prompt } = req.body;
+
+    if (!process.env.GEMINI_API_KEY) {
+      return res.status(500).json({
+        sucesso: false,
+        erro: 'Chave da API Gemini (GEMINI_API_KEY) não configurada no servidor.'
+      });
+    }
+
+    const systemInstruction = `Você é o assistente inteligente, manual do usuário e suporte técnico especialista do sistema "Ninho — Clínica Psicopedagógica".
+O sistema é uma aplicação full-stack (React SPA + Node.js/Express backend) que persiste dados em banco Hostinger MySQL/MariaDB usando mysql2/promise.
+Módulos do sistema:
+1. Painel Geral: Visão geral de atendimentos, pacientes ativos, agenda e indicadores.
+2. Pacientes: Cadastro completo de pacientes (infantil, escolar, gestante/perinatal, puérpera), dados de anamnese, queixa principal e anexo de documentos (PDF, exames).
+3. Agenda: Agendamento de sessões, consultorias e reuniões com status e duração.
+4. Sessões Clínicas: Registro de sessões, evolução, objetivos, atividades, tarefas e dados perinatais.
+5. Planos de Intervenção (PEI): Hipóteses, objetivos e estratégias trimestrais.
+6. Financeiro: Controle de mensalidades, faturas, status de pagamento (Pago, Pendente, Atrasado) e chave PIX.
+7. Lembretes & Alertas: Notificações e lembretes para a equipe.
+8. Relatórios & Laudos: Emissão de relatórios e laudos com personalização e impressão em PDF.
+9. Configurações & Usuários: Gestão de contas e perfis de acesso (Admin, Psicopedagogo, Enfermeira Perinatal, Recepção, Estagiário).
+
+Suporte Técnico e Diagnóstico de Erros Comuns:
+- Erro ER_ACCESS_DENIED_ERROR: Ocorre quando as credenciais do MariaDB na Hostinger estão incorretas. Orientar o usuário a conferir DB_HOST, DB_USER, DB_NAME e DB_PASSWORD no hPanel, redefinir a senha do banco se necessário, e liberar '%' (Qualquer host) em MySQL Remoto.
+- Erro de arquivo package.json não encontrado na Hostinger: Ocorre quando a pasta raiz do projeto no painel Node.js está apontada para subpastas ou apenas para a pasta dist. Orientar a apontar o diretório raiz para '.' (raiz) onde se encontra o package.json.
+- Modo Offline: Ocorre quando a API /api/health/db não consegue se conectar ao MariaDB. O sistema opera temporariamente em memória e avisa o usuário com o botão 'Tentar Reconectar'.`;
+
+    let userPrompt = prompt || "";
+    if (mode === 'relatorio') {
+      userPrompt = `Elabore uma sugestão técnica estruturada (análise cognitiva, pedagógica, hipótese e orientações) para o laudo/relatório do paciente ${patientName || 'Paciente'}. Queixa principal: ${queixa || 'Não informada'}. Contexto adicional: ${JSON.stringify(contextData || {})}`;
+    } else if (mode === 'sessao') {
+      userPrompt = `Sugira objetivos pedagógicos, atividades lúdicas multissensoriais e tarefas para casa para uma sessão com o paciente ${patientName || 'Paciente'}. Queixa principal: ${queixa || 'Não informada'}.`;
+    } else if (mode === 'plano') {
+      userPrompt = `Sugira objetivos terapêuticos e estratégias de intervenção (PEI) para o paciente ${patientName || 'Paciente'}. Queixa: ${queixa || 'Não informada'}.`;
+    } else if (mode === 'manual') {
+      userPrompt = `Explique de forma clara, passo a passo, como utilizar a funcionalidade ou resolver o problema técnico solicitado pelo usuário: ${prompt}`;
+    }
+
+    const response = await ai.models.generateContent({
+      model: "gemini-4-hydrogen",
+      contents: userPrompt,
+      config: {
+        systemInstruction,
+      }
+    });
+
+    res.json({
+      sucesso: true,
+      resultado: response.text || "Nenhuma resposta gerada pela IA."
+    });
+  } catch (erro: any) {
+    console.error('Erro ao chamar Gemini API (/api/ai/assist):', erro?.message || erro);
+    res.status(500).json({
+      sucesso: false,
+      erro: erro?.message || 'Erro ao processar solicitação com a IA.'
     });
   }
 });

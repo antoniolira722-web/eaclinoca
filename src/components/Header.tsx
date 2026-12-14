@@ -30,6 +30,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { TabType } from '../types';
 import { INFO_NIVEIS_ACESSO } from '../utils/authUtils';
+import { AiAssistantModal } from './AiAssistantModal';
 
 interface HeaderProps {
   activeTab: TabType;
@@ -65,6 +66,7 @@ export const Header: React.FC<HeaderProps> = ({
   const { theme, resolvedTheme, toggleTheme } = useTheme();
   const [showNotifications, setShowNotifications] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [showAiModal, setShowAiModal] = useState(false);
   const [notifFilter, setNotifFilter] = useState<'todas' | 'naolidas'>('todas');
   const [isSyncingManual, setIsSyncingManual] = useState(false);
 
@@ -159,6 +161,17 @@ export const Header: React.FC<HeaderProps> = ({
                 ? 'Sincronizando...'
                 : 'Offline'}
             </span>
+          </button>
+
+          {/* AI Assistant Button */}
+          <button
+            id="btn-ai-assistant"
+            onClick={() => setShowAiModal(true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl text-xs font-bold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 shadow-md shadow-emerald-950/20 transition-all cursor-pointer"
+            title="Assistente Lira (IA, Manual & Suporte)"
+          >
+            <Sparkles className="w-4 h-4" />
+            <span className="hidden sm:inline">Lira (IA)</span>
           </button>
 
           {/* Dark Mode Toggle */}
@@ -480,6 +493,7 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
       </div>
+      <AiAssistantModal isOpen={showAiModal} onClose={() => setShowAiModal(false)} />
     </header>
   );
 };
