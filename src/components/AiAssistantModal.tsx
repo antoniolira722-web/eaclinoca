@@ -1,6 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Sparkles, X, Send, Bot, User, Loader2, Copy, Check, HelpCircle, Wrench } from 'lucide-react';
 import { useClinic } from '../context/ClinicContext';
+
+interface Message {
+  id: string;
+  sender: 'user' | 'ai';
+  text: string;
+  timestamp: string;
+}
 
 interface AiAssistantModalProps {
   isOpen: boolean;
@@ -18,22 +25,46 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
   const { state } = useClinic();
   const [mode, setMode] = useState<'geral' | 'relatorio' | 'sessao' | 'plano' | 'manual'>(initialMode);
   const [selectedPatientId, setSelectedPatientId] = useState<string>(initialPatientId || '');
-  const [customPrompt, setCustomPrompt] = useState('');
+  const [inputPrompt, setInputPrompt] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [aiResponse, setAiResponse] = useState<string | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [messages, setMessages] = useState<Message[]>([
+    {
+      id: 'welcome',
+      sender: 'ai',
+      text: 'Olá! Sou a Lira, sua assistente de IA especialista no sistema Ninho, em psicopedagogia clínica e suporte técnico. Como posso te ajudar hoje?',
+      timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    }
+  ]);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [messages, isOpen]);
 
   if (!isOpen) return null;
 
   const selectedPatient = state.pacientes.find(p => p.id === selectedPatientId);
 
-  const handleGenerate = async (overridePrompt?: string) => {
-    setIsLoading(true);
-    setErrorMsg(null);
-    setAiResponse(null);
+  const handleSend = async (overrideText?: string) => {
+    const textToSend = overrideText !== undefined ? overrideText : inputPrompt;
+    if (!textToSend.trim() || isLoading) return;
 
-    const promptToSend = overridePrompt !== undefined ? overridePrompt : customPrompt;
+    const userMsg: Message = {
+      id: `usr_${Date.now()}`,
+      sender: 'user',
+      text: textToSend.trim(),
+      timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    };
+
+    setMessages(prev => [...prev, userMsg]);
+    if (overrideText === undefined) {
+      setInputPrompt('');
+    }
+    setIsLoading(true);
 
     try {
       const res = await fetch('/api/ai/assist', {
@@ -44,7 +75,7 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
           patientName: selectedPatient?.nome || '',
           queixa: selectedPatient?.queixa || '',
           contextData: selectedPatient || {},
-          prompt: promptToSend
+          prompt: userMsg.text
         })
       });
 
@@ -53,220 +84,210 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
         throw new Error(json.erro || 'Erro ao consultar assistente Lira');
       }
 
-      setAiResponse(json.resultado);
+      const aiMsg: Message = {
+        id: `ai_${Date.now()}`,
+        sender: 'ai',
+        text: json.resultado || 'Sem resposta da IA.',
+        timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+      };
+
+      setMessages(prev => [...prev, aiMsg]);
     } catch (err: any) {
-      setErrorMsg(err.message || 'Falha na comunicação com o servidor de IA');
+      const errorMsg: Message = {
+        id: `err_${Date.now()}`,
+        sender: 'ai',
+        text: `Erro: ${err.message || 'Falha na comunicação com o servidor de IA.'}`,
+        timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+      };
+      setMessages(prev => [...prev, errorMsg]);
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleCopy = () => {
-    if (aiResponse) {
-      navigator.clipboard.writeText(aiResponse);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
+  const handleCopy = (id: string, text: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 2000);
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-stone-950/70 backdrop-blur-sm animate-in fade-in">
-      <div className="w-full max-w-3xl bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-        
-        {/* Modal Header */}
-        <div className="p-4 sm:p-5 bg-gradient-to-r from-emerald-600 to-teal-700 text-white flex items-center justify-between flex-shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-white shadow-inner">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-base sm:text-lg font-black tracking-tight">
-                Assistente Lira (IA, Manual & Suporte)
-              </h2>
-              <p className="text-xs text-emerald-100 opacity-90">
-                Suporte clínico, manual do usuário do sistema e diagnóstico de erros
-              </p>
-            </div>
+    <div className="fixed inset-y-0 right-0 z-50 w-full sm:w-[450px] bg-white dark:bg-stone-900 border-l border-stone-200 dark:border-stone-800 shadow-2xl flex flex-col animate-in slide-in-from-right duration-200">
+      
+      {/* Chat Header */}
+      <div className="p-4 bg-gradient-to-r from-emerald-600 to-teal-700 text-white flex items-center justify-between flex-shrink-0 shadow-md">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-white shadow-inner">
+            <Sparkles className="w-5 h-5" />
           </div>
-
-          <button
-            onClick={onClose}
-            className="p-2 rounded-xl text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Modal Body */}
-        <div className="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1 text-stone-800 dark:text-stone-100">
-          
-          {/* Controls Bar */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-stone-700 dark:text-stone-300 mb-1">
-                Modo da Assistente Lira:
-              </label>
-              <select
-                value={mode}
-                onChange={(e) => setMode(e.target.value as any)}
-                className="w-full px-3 py-2 text-xs rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 font-medium"
-              >
-                <option value="geral">Consulta Geral / Dúvida Clínica</option>
-                <option value="manual">Manual do Sistema & Suporte Técnico</option>
-                <option value="relatorio">Esboço de Laudo / Relatório</option>
-                <option value="sessao">Planejamento de Sessão & Atividades</option>
-                <option value="plano">Sugestão de Plano de Intervenção (PEI)</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-stone-700 dark:text-stone-300 mb-1">
-                Vincular Paciente (Opcional):
-              </label>
-              <select
-                value={selectedPatientId}
-                onChange={(e) => setSelectedPatientId(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 font-medium truncate"
-              >
-                <option value="">-- Nenhum paciente selecionado --</option>
-                {state.pacientes.map(p => (
-                  <option key={p.id} value={p.id}>
-                    {p.nome} {p.categoria ? `(${p.categoria})` : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* Selected Patient Preview Card if any */}
-          {selectedPatient && mode !== 'manual' && (
-            <div className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs space-y-1">
-              <p className="font-bold text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5" />
-                <span>{selectedPatient.nome}</span>
-                <span className="text-[10px] font-normal opacity-75">• Nasc: {selectedPatient.nasc}</span>
-              </p>
-              <p className="text-stone-600 dark:text-stone-300 line-clamp-2">
-                <strong className="text-stone-700 dark:text-stone-200">Queixa:</strong> {selectedPatient.queixa}
-              </p>
-            </div>
-          )}
-
-          {/* Quick Preset Buttons */}
-          <div className="space-y-1.5">
-            <span className="text-[11px] font-bold text-stone-500 uppercase tracking-wider block">
-              Ações Rápidas:
-            </span>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled={isLoading}
-                onClick={() => {
-                  setMode('manual');
-                  handleGenerate('Como faço para cadastrar um paciente, adicionar documentos/anexos e emitir laudos no sistema Ninho?');
-                }}
-                className="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-emerald-100 dark:bg-stone-800 dark:hover:bg-emerald-950/50 border border-stone-200 dark:border-stone-700 text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5"
-              >
-                <HelpCircle className="w-3.5 h-3.5 text-emerald-600" /> Manual: Como cadastrar e emitir laudos
-              </button>
-              <button
-                type="button"
-                disabled={isLoading}
-                onClick={() => {
-                  setMode('manual');
-                  handleGenerate('Como corrigir o erro ER_ACCESS_DENIED_ERROR ou falha de conexão com o banco de dados MariaDB na Hostinger?');
-                }}
-                className="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-emerald-100 dark:bg-stone-800 dark:hover:bg-emerald-950/50 border border-stone-200 dark:border-stone-700 text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5"
-              >
-                <Wrench className="w-3.5 h-3.5 text-amber-600" /> Suporte: Corrigir erro de conexão MariaDB
-              </button>
-              <button
-                type="button"
-                disabled={isLoading}
-                onClick={() => {
-                  setMode('relatorio');
-                  handleGenerate('Elabore uma estrutura completa de laudo psicopedagógico clínico incluindo análise cognitiva, pedagógica, hipótese diagnóstica e orientações para escola e família.');
-                }}
-                className="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-emerald-100 dark:bg-stone-800 dark:hover:bg-emerald-950/50 border border-stone-200 dark:border-stone-700 text-xs font-semibold transition-all cursor-pointer"
-              >
-                📝 Estruturar Laudo Clínico
-              </button>
-            </div>
-          </div>
-
-          {/* Custom Prompt Input */}
           <div>
-            <label className="block text-xs font-bold text-stone-700 dark:text-stone-300 mb-1">
-              Pergunte à Lira sobre o sistema ou caso clínico:
-            </label>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={customPrompt}
-                onChange={(e) => setCustomPrompt(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter' && !isLoading && customPrompt.trim()) handleGenerate(); }}
-                placeholder="Ex: Como configurar os níveis de acesso ou resolver erro na Hostinger?"
-                className="flex-1 px-3.5 py-2.5 text-xs rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500"
-              />
-              <button
-                type="button"
-                disabled={isLoading || !customPrompt.trim()}
-                onClick={() => handleGenerate()}
-                className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
-              >
-                {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                <span className="hidden sm:inline">Perguntar</span>
-              </button>
-            </div>
+            <h2 className="text-sm sm:text-base font-black tracking-tight flex items-center gap-1.5">
+              <span>Lira IA</span>
+              <span className="px-1.5 py-0.5 rounded-full bg-emerald-500/40 text-[10px] font-bold text-emerald-100">Online</span>
+            </h2>
+            <p className="text-[11px] text-emerald-100 opacity-90">
+              Manual, suporte técnico & assistente clínico
+            </p>
           </div>
-
-          {/* Error Banner */}
-          {errorMsg && (
-            <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 text-rose-700 dark:text-rose-300 text-xs">
-              {errorMsg}
-            </div>
-          )}
-
-          {/* AI Response Area */}
-          {aiResponse && (
-            <div className="mt-4 p-4 rounded-2xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200 dark:border-stone-700 space-y-3">
-              <div className="flex items-center justify-between pb-2 border-b border-stone-200 dark:border-stone-700">
-                <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
-                  <Bot className="w-4 h-4" /> Resposta da Lira (IA):
-                </span>
-                <button
-                  type="button"
-                  onClick={handleCopy}
-                  className="px-2.5 py-1 rounded-lg bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-[11px] font-semibold text-stone-700 dark:text-stone-300 hover:bg-stone-100 flex items-center gap-1 cursor-pointer transition-all"
-                >
-                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copied ? 'Copiado!' : 'Copiar texto'}</span>
-                </button>
-              </div>
-
-              <div className="text-xs text-stone-800 dark:text-stone-200 whitespace-pre-line leading-relaxed font-sans max-h-72 overflow-y-auto p-1">
-                {aiResponse}
-              </div>
-            </div>
-          )}
-
         </div>
 
-        {/* Modal Footer */}
-        <div className="p-4 bg-stone-50 dark:bg-stone-800/80 border-t border-stone-200 dark:border-stone-800 flex items-center justify-between flex-shrink-0 text-xs">
-          <span className="text-stone-500 text-[11px]">
-            Lira AI • Powered by Google Gemini SDK (`gemini-4-hydrogen`)
-          </span>
+        <button
+          onClick={onClose}
+          className="p-2 rounded-xl text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+          title="Fechar chat"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </div>
+
+      {/* Context Controls bar */}
+      <div className="p-3 bg-stone-50 dark:bg-stone-800/80 border-b border-stone-200 dark:border-stone-800 flex flex-col gap-2 flex-shrink-0 text-xs">
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <label className="block text-[10px] font-bold text-stone-500 dark:text-stone-400 mb-0.5">
+              Modo:
+            </label>
+            <select
+              value={mode}
+              onChange={(e) => setMode(e.target.value as any)}
+              className="w-full px-2.5 py-1.5 text-xs rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 font-medium"
+            >
+              <option value="geral">Consulta Geral</option>
+              <option value="manual">Manual & Suporte Técnico</option>
+              <option value="relatorio">Esboço de Laudo</option>
+              <option value="sessao">Planejamento de Sessão</option>
+              <option value="plano">Sugestão de PEI</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-[10px] font-bold text-stone-500 dark:text-stone-400 mb-0.5">
+              Paciente Vinculado:
+            </label>
+            <select
+              value={selectedPatientId}
+              onChange={(e) => setSelectedPatientId(e.target.value)}
+              className="w-full px-2.5 py-1.5 text-xs rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 font-medium truncate"
+            >
+              <option value="">-- Nenhum --</option>
+              {state.pacientes.map(p => (
+                <option key={p.id} value={p.id}>{p.nome}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Quick Suggestion Chips */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
           <button
             type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-stone-200 dark:bg-stone-700 hover:bg-stone-300 font-semibold text-stone-800 dark:text-stone-200 transition-colors cursor-pointer"
+            onClick={() => handleSend('Como cadastrar um paciente e emitir laudos no sistema Ninho?')}
+            className="px-2.5 py-1 rounded-lg bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-[11px] font-medium text-stone-700 dark:text-stone-300 whitespace-nowrap hover:bg-emerald-50 hover:text-emerald-800 transition-all cursor-pointer"
           >
-            Fechar
+            Manual do Sistema
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSend('Como resolver erro de conexão ER_ACCESS_DENIED_ERROR com o MariaDB na Hostinger?')}
+            className="px-2.5 py-1 rounded-lg bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-[11px] font-medium text-stone-700 dark:text-stone-300 whitespace-nowrap hover:bg-emerald-50 hover:text-emerald-800 transition-all cursor-pointer"
+          >
+            Erro MariaDB
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSend('Sugira atividades multissensoriais para consciência fonológica.')}
+            className="px-2.5 py-1 rounded-lg bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-[11px] font-medium text-stone-700 dark:text-stone-300 whitespace-nowrap hover:bg-emerald-50 hover:text-emerald-800 transition-all cursor-pointer"
+          >
+            Atividades
           </button>
         </div>
-
       </div>
+
+      {/* Messages Scroll Area */}
+      <div className="flex-1 p-4 overflow-y-auto space-y-3.5 bg-[#FAF5EE]/50 dark:bg-stone-950/40">
+        {messages.map((m) => {
+          const isAi = m.sender === 'ai';
+          return (
+            <div
+              key={m.id}
+              className={`flex items-start gap-2.5 ${isAi ? 'justify-start' : 'justify-end'}`}
+            >
+              {isAi && (
+                <div className="w-7 h-7 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold text-xs flex-shrink-0 shadow-sm mt-0.5">
+                  <Bot className="w-3.5 h-3.5" />
+                </div>
+              )}
+
+              <div
+                className={`max-w-[85%] p-3.5 rounded-2xl text-xs leading-relaxed shadow-sm relative group ${
+                  isAi
+                    ? 'bg-white dark:bg-stone-900 text-stone-800 dark:text-stone-100 border border-stone-200 dark:border-stone-800 rounded-tl-sm'
+                    : 'bg-emerald-600 text-white rounded-tr-sm'
+                }`}
+              >
+                <div className="whitespace-pre-line font-sans">
+                  {m.text}
+                </div>
+
+                <div className={`mt-1.5 flex items-center justify-between text-[9px] opacity-75 ${isAi ? 'text-stone-400' : 'text-emerald-100'}`}>
+                  <span>{m.timestamp}</span>
+                  {isAi && (
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(m.id, m.text)}
+                      className="opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 hover:underline ml-3"
+                    >
+                      {copiedId === m.id ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
+                      <span>{copiedId === m.id ? 'Copiado' : 'Copiar'}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {!isAi && (
+                <div className="w-7 h-7 rounded-full bg-[#C07A60] text-white flex items-center justify-center font-bold text-xs flex-shrink-0 shadow-sm mt-0.5">
+                  <User className="w-3.5 h-3.5" />
+                </div>
+              )}
+            </div>
+          );
+        })}
+
+        {isLoading && (
+          <div className="flex items-center gap-2.5">
+            <div className="w-7 h-7 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold text-xs flex-shrink-0 shadow-sm">
+              <Bot className="w-3.5 h-3.5" />
+            </div>
+            <div className="p-3 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 text-xs text-stone-500 flex items-center gap-2">
+              <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
+              <span>Lira está pensando...</span>
+            </div>
+          </div>
+        )}
+        <div ref={messagesEndRef} />
+      </div>
+
+      {/* Chat Input Bar */}
+      <div className="p-3 bg-white dark:bg-stone-900 border-t border-stone-200 dark:border-stone-800 flex items-center gap-2 flex-shrink-0">
+        <input
+          type="text"
+          value={inputPrompt}
+          onChange={(e) => setInputPrompt(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !isLoading) handleSend(); }}
+          placeholder="Digite sua dúvida ou pedido para a Lira..."
+          className="flex-1 px-3.5 py-2.5 text-xs rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 text-stone-900 dark:text-stone-100"
+        />
+        <button
+          type="button"
+          disabled={isLoading || !inputPrompt.trim()}
+          onClick={() => handleSend()}
+          className="p-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-md flex items-center justify-center transition-all cursor-pointer disabled:opacity-50 flex-shrink-0"
+          title="Enviar mensagem"
+        >
+          {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+        </button>
+      </div>
+
     </div>
   );
 };
